@@ -39,7 +39,7 @@ SELECT '<owner>', '<name>', '[sre-agent] SRE-01 lnl-legacy.{{ CLOUDFLARE_ZONE_NA
 ```
 
 - The server holds the statement until a person approves it. If it is refused or declined, do not retry it: report NOT FILED and why.
-- After filing, run the SELECT again and report the issue number and its URL.
+- After filing, run the SELECT again and report the issue number and its URL. GitHub can take a few seconds to list a new issue: if it is not there, run the SELECT once more, and if it is still missing report FILED with the number as pending.
 
 ## Report
 

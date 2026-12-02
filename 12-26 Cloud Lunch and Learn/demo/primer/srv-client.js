@@ -8,7 +8,7 @@ import { runQuery } from '@stackql/pgwire-lite';
 
 const connection = { user: 'stackql', database: 'stackql', host: 'localhost', port: 5466, debug: false };
 const org = process.env.GITHUB_ORG || 'stackql';
-const zoneId = process.env.CLOUDFLARE_ZONE_ID;
+const zone = process.env.CLOUDFLARE_ZONE_NAME;
 
 const repos = await runQuery(connection, `
 SELECT language, COUNT(*) AS repos, SUM(stargazers_count) AS stars
@@ -21,13 +21,14 @@ LIMIT 5`);
 console.log(`${org}: repositories and stars by language`);
 console.table(repos.data);
 
-if (zoneId) {
+if (zone) {
   const records = await runQuery(connection, `
-SELECT name, content, ttl, comment
-FROM cloudflare.dns.zones_dns_records
-WHERE zone_id = '${zoneId}' AND type = 'A'`);
-  console.log('A records in the zone');
+SELECT d.name, d.content, d.ttl, d.comment
+FROM cloudflare.zones.zones z
+INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+WHERE z.name = '${zone}' AND d.type = 'A'`);
+  console.log(`A records in ${zone}`);
   console.table(records.data);
 } else {
-  console.log('CLOUDFLARE_ZONE_ID is not set, so the DNS query was skipped (run `source .env` first)');
+  console.log('CLOUDFLARE_ZONE_NAME is not set, so the DNS query was skipped (run `source .env` first)');
 }

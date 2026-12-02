@@ -8,11 +8,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source .env
 
-record=$(stackql exec --output csv -H "SELECT id FROM cloudflare.dns.zones_dns_records WHERE zone_id = '$CLOUDFLARE_ZONE_ID' AND name = 'lnl-api.$CLOUDFLARE_ZONE_NAME' AND type = 'A'" | tr -d '\r\n ')
+zone=$(stackql exec --output csv -H "SELECT id FROM cloudflare.zones.zones WHERE name = '$CLOUDFLARE_ZONE_NAME'" | tr -d '\r\n ')
+if [ -z "$zone" ]; then
+  echo "The zone $CLOUDFLARE_ZONE_NAME was not found. Check CLOUDFLARE_ZONE_NAME and that the token can read the zone." >&2
+  exit 1
+fi
+
+record=$(stackql exec --output csv -H "SELECT id FROM cloudflare.dns.zones_dns_records WHERE zone_id = '$zone' AND name = 'lnl-api.$CLOUDFLARE_ZONE_NAME' AND type = 'A'" | tr -d '\r\n ')
 if [ -z "$record" ]; then
   echo "lnl-api.$CLOUDFLARE_ZONE_NAME was not found. Build the stack first." >&2
   exit 1
 fi
 
-stackql exec "UPDATE cloudflare.dns.records SET name = 'lnl-api', type = 'A', content = '203.0.113.99', ttl = 300 WHERE zone_id = '$CLOUDFLARE_ZONE_ID' AND dns_record_id = '$record'"
-stackql exec "SELECT name, content, ttl FROM cloudflare.dns.zones_dns_records WHERE zone_id = '$CLOUDFLARE_ZONE_ID' AND name = 'lnl-api.$CLOUDFLARE_ZONE_NAME' AND type = 'A'"
+stackql exec "UPDATE cloudflare.dns.records SET name = 'lnl-api', type = 'A', content = '203.0.113.99', ttl = 300 WHERE zone_id = '$zone' AND dns_record_id = '$record'"
+stackql exec "SELECT name, content, ttl FROM cloudflare.dns.zones_dns_records WHERE zone_id = '$zone' AND name = 'lnl-api.$CLOUDFLARE_ZONE_NAME' AND type = 'A'"

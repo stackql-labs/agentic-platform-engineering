@@ -33,12 +33,13 @@ FROM aws.ec2.instance_status
 WHERE region = '{{ AWS_REGION }}' AND IncludeAllInstances = true
 ```
 
-Tags. `resource_id` is the instance id, and the `Name` tag says which instances are `lnl-`:
+Tags on instances. `resource_id` is the instance id, and the `Name` tag says which instances are `lnl-`:
 
 ```sql
 SELECT resource_id, key, value
 FROM aws.ec2.tags
 WHERE region = '{{ AWS_REGION }}' AND key IN ('Name', 'stack', 'owner', 'cost-centre')
+  AND Filter = '[{"Name": "resource-type", "Value": ["instance"]}]'
 ```
 
 Addresses: which instance holds which private and public IPv4 address:

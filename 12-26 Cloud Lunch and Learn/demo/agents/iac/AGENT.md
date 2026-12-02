@@ -36,6 +36,13 @@ WHERE zone_id = '<zone id>' AND dns_record_id = '<record id>'
 
 The server holds every write until a person approves it. If a write is refused or declined, do not retry it and do not look for another way to the same result. Put it in the report as a proposal.
 
+You cannot delete. A record that should go is a proposal for a person, written in this shape and never run:
+
+```sql
+DELETE FROM cloudflare.dns.records
+WHERE zone_id = '<zone id>' AND dns_record_id = '<record id>'
+```
+
 ## Report
 
 ```

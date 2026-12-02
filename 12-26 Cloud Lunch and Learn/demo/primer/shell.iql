@@ -24,7 +24,8 @@ INNER JOIN aws.ec2.tags t ON s.instance_id = t.resource_id
 WHERE s.region = 'ap-southeast-2'
   AND s.IncludeAllInstances = true
   AND t.region = 'ap-southeast-2'
-  AND t.key = 'Name';
+  AND t.key = 'Name'
+  AND t.Filter = '[{"Name": "resource-type", "Value": ["instance"]}]';
 
 -- 5. a second provider, the same language: the A records in a Cloudflare zone, found by name
 SELECT d.name, d.type, d.content, d.ttl, d.comment

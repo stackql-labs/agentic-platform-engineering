@@ -45,6 +45,10 @@ if (existsSync(envFile)) {
     if (value) process.env[name] = value;
   }
 }
+// ESCALATION_REPO is owner/name. A pasted GitHub URL is accepted and trimmed to that
+if (process.env.ESCALATION_REPO) {
+  process.env.ESCALATION_REPO = process.env.ESCALATION_REPO.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+}
 
 /** what the StackQL server process is given, by name. Nothing else of ours goes to it */
 const SERVER_CREDENTIALS = [
@@ -65,6 +69,8 @@ const effort = (process.env.AGENT_EFFORT || 'medium') as 'low' | 'medium' | 'hig
 const maxSteps = Number(process.env.AGENT_MAX_STEPS || 25);
 /** the most text one tool result may put in front of the model */
 const RESULT_LIMIT = 20_000;
+/** how long to wait after a write before the model reads again */
+const SETTLE_MS = 3_000;
 
 // ---------------------------------------------------------------- the console
 
@@ -315,6 +321,8 @@ async function runTool(call: Anthropic.Beta.BetaToolUseBlock): Promise<Anthropic
   }
 
   const outcome = await callTool(call.name, args);
+  // a provider can take a moment to list what was just written, so the next read waits for it
+  if (write && outcome.ok) await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
   const full = scrub(outcome.rows ? JSON.stringify(outcome.rows) : outcome.text);
   const text = full.length > RESULT_LIMIT ? `${full.slice(0, RESULT_LIMIT)}\n[cut: ${full.length - RESULT_LIMIT} more characters. Narrow the query]` : full;
   if (!outcome.ok) frame(write ? 'not written' : 'query failed', [scrub(outcome.text).slice(0, 600)], RED);

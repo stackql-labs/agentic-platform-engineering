@@ -1,6 +1,6 @@
 # Cloud Lunch and Learn: demos
 
-Three demos for the session, in the order they are shown. One `.env` file serves all of them.
+Three demos for the session, in the order they are shown. One `.env` file serves all of them. [RUNSHEET.md](RUNSHEET.md) is the short version for the night: copyable commands for WSL, with timings.
 
 | Demo | Folder | What it shows |
 | --- | --- | --- |
@@ -10,12 +10,12 @@ Three demos for the session, in the order they are shown. One `.env` file serves
 
 ## Setup
 
-Needs `stackql` 1.1.959 or later and `stackql-deploy` 2.4.0 on the PATH, Node 24.22.1 or later, and Git Bash for the `source .env` lines.
+Needs `stackql` 1.1.959 or later and `stackql-deploy` 2.4.0 on the PATH, Node 24.22.1 or later, and a bash shell for the `source .env` lines. It was rehearsed in Ubuntu on WSL, which also has `psql` and `jq`.
 
 1. Fill in [.env](.env). It is ignored by git; [.env.example](.env.example) is the committed copy.
    - `ANTHROPIC_API_KEY` for the agents. The model is `claude-sonnet-5-5` (`ANTHROPIC_MODEL`).
    - AWS keys that can launch and terminate two small EC2 instances and read EC2 and SSM public parameters.
-   - A Cloudflare token with DNS edit on one zone, with the zone's id and name.
+   - A Cloudflare token that can read one zone and edit its DNS, and the zone's name. The zone id is looked up from the name, so it is not in `.env`.
    - A GitHub username and token. Public read is enough for demos 1 and 2.
    - `ESCALATION_REPO` (`owner/name`) if the SRE agent should file issues. Its token then needs Issues: write on that repository. Leave it empty and the agent reports the escalation instead of filing it.
 2. `npm install` in this folder (the agents, and the Node client in the primer).
@@ -36,6 +36,8 @@ source .env && stackql-deploy test stack demo
 | `lnl-worker` | aws | a `t4g.small`, cost centre `tbc`, with a public address no record points at |
 | `lnl-app`, `lnl-api` | cloudflare | A records pointing at `lnl-web`. Each record's comment names the GitHub repository that owns the hostname |
 | `lnl-legacy` | cloudflare | an A record pointing at 203.0.113.10, an address nothing runs on |
+
+Two lookups run first and create nothing: the Cloudflare zone id from the zone name, and the current Amazon Linux image.
 
 `lnl-worker` and `lnl-legacy` are wrong on purpose: they are what the FinOps and SRE agents find. GitHub is read only. The stack costs a few US cents an hour, so tear it down after the session.
 
@@ -124,30 +126,35 @@ cd agents/iac && node ../agent.ts         # the IaC agent proposes the UPDATE th
 ## Teardown
 
 ```bash
-bash agents/cleanup.sh                              # removes lnl-www, which the IaC agent created
+bash agents/cleanup.sh                              # removes lnl-www and closes the issues the SRE agent filed
 source .env && stackql-deploy teardown stack demo   # removes the records and terminates both instances
 ```
 
-Close any issues the SRE agent filed.
+## What has been run
 
-## What has been run, and what has not
+Rehearsed end to end on 2 December 2026 from Ubuntu on WSL, against real AWS, Cloudflare and GitHub accounts and the Claude API, with stackql 1.1.959, stackql-deploy 2.4.0, aws provider v26.08.00444, cloudflare v26.07.00424, github v26.08.00448 and `claude-sonnet-5-5`.
 
-Written on 2 December 2026 with stackql 1.1.959, stackql-deploy 2.4.0, aws provider v26.08.00444, cloudflare v26.07.00424 and github v26.08.00448. Nothing here has been run against a cloud account or the Claude API yet.
+| Step | Result | Time |
+| --- | --- | --- |
+| `stackql-deploy build` | all six resources created on the first run | 77 s |
+| `stackql-deploy test` | every resource passed | 47 s |
+| `stackql-deploy build` again | nothing created or changed | 46 s |
+| primer, all 16 statements in `shell.iql` | every one returned rows, in `stackql exec` and pasted into `stackql shell` | 1 to 11 s each |
+| `exec` formats, the templated file, `srv` with the Node client and `psql` | all returned the expected rows | |
+| finops and sre agents, started together | finops found FIN-01, FIN-02 and FIN-03 on `lnl-worker`. sre found SRE-01 on `lnl-legacy` and filed an issue after approval | 22 s and 31 s |
+| iac agent | created `lnl-www` after approval. A second run changed nothing | 33 s and 26 s |
+| drift beat | `drift.sh` broke `lnl-api`. sre filed a second issue and reported the first as already open. iac was declined once (reported as a proposal), then repaired the record after approval | 43 s, 32 s, 38 s |
+| `cleanup.sh`, run twice | removed `lnl-www`, closed both issues. The second run found nothing to do | |
+| `stackql-deploy teardown` | records deleted, both instances terminated | 79 s |
 
-Checked without credentials:
+Not run: the pandas line in `primer/srv.sh` from WSL, where `pystackql` is not installed. It was run from Windows against public GitHub data only.
 
-- Every statement in the primer, the stack and the agents' markdown parses and plans. The GitHub statements ran for real against public data; the AWS and Cloudflare statements stop at the missing credential, which is after planning.
-- `stackql-deploy build stack demo --dry-run` renders every resource.
-- `exec` output formats, the templated statement from a file, `stackql srv` with the Node client and with pandas, all against public GitHub data.
-- The runner end to end against a local stand-in for the model: the real StackQL MCP server, a public GitHub query, a refused `DELETE`, an out-of-scope write refused, and an approved write (aimed at a repository that does not exist) passing through the server's approval request.
-- `npm run typecheck` and `npm test` (the write gate) pass.
+What the rehearsal changed:
 
-Still to do in rehearsal:
-
-- Build, test and tear down the stack. The instance and DNS statements come from the November `stackql_intro` stack, which was built and removed with stackql 1.0.888; the tags and the second instance are new. The DNS `update` statement is new: the November one named a table with no update method and had never run.
-- Run the primer statements 3 to 8 and 10, and check the columns have values. In November `aws.ec2.instances` returned no `instance_id`, which is why the statements read ids from `aws.ec2.instance_status` and addresses from `aws.ec2.network_interfaces`.
-- Run each agent once with a real key, and time it.
-- `agents/drift.sh` and `agents/cleanup.sh`.
+- The join of `aws.ec2.instance_status` to `aws.ec2.tags` now filters the tags to instances at the API. Without the filter, StackQL asked EC2 for the status of every tagged route table, subnet and VPC, and printed the refusals beside the correct rows.
+- The runner waits three seconds after a write, and the SRE agent re-reads the issue list once more if its new issue is not there yet. GitHub took several seconds to list a new issue.
+- `ESCALATION_REPO` can be `owner/name` or a pasted GitHub URL.
+- `cleanup.sh` also closes the issues the SRE agent filed.
 
 ## Notes
 

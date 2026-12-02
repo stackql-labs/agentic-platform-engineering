@@ -26,12 +26,18 @@ providers:
 globals:
   - name: region
     value: "{{ AWS_REGION }}"
-  - name: zone_id
-    value: "{{ CLOUDFLARE_ZONE_ID }}"
   - name: zone_name
     value: "{{ CLOUDFLARE_ZONE_NAME }}"
 
 resources:
+
+  # first, so a token that cannot see the zone stops the build before anything is created
+  - name: zone
+    type: query
+    description: the Cloudflare zone id, looked up from the zone name
+    props: []
+    exports:
+      - zone_id
 
   - name: ami
     type: query

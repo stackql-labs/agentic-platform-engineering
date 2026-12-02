@@ -13,4 +13,4 @@ python -c "from pystackql import StackQL; print(StackQL(server_mode=True, server
 
 # terminal 2: psql, if you have it. DBeaver and any BI tool connect the same way:
 # host localhost, port 5466, user stackql, database stackql, no password
-psql -h localhost -p 5466 -U stackql -d stackql -c "SELECT name, content, comment FROM cloudflare.dns.zones_dns_records WHERE zone_id = '$CLOUDFLARE_ZONE_ID' AND type = 'A'"
+psql -h localhost -p 5466 -U stackql -d stackql -c "SELECT d.name, d.content, d.comment FROM cloudflare.zones.zones z INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id WHERE z.name = '$CLOUDFLARE_ZONE_NAME' AND d.type = 'A'"

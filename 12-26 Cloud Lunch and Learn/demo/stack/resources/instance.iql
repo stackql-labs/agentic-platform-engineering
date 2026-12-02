@@ -5,6 +5,7 @@ INNER JOIN aws.ec2.tags t ON s.instance_id = t.resource_id
 WHERE s.region = '{{ region }}'
   AND s.IncludeAllInstances = true
   AND t.region = '{{ region }}'
+  AND t.Filter = '[{"Name": "resource-type", "Value": ["instance"]}]'
   AND t.key    = 'Name'
   AND t.value  = '{{ instance_name }}'
   AND json_extract(s.instance_state, '$.name') IN ('pending', 'running')
