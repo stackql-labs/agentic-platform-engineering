@@ -14,3 +14,7 @@ This session covers emerging patterns for running agentic workflows against mult
 ## Session date and time	
 10:00pm - 11:00pm, Wednesday, December 2, 2026
 Sydney, Melbourne Tim
+
+## Demos
+
+[demo/](demo/README.md) holds the three demos for the session: a `stackql-deploy` stack across AWS, Cloudflare and GitHub, a StackQL primer (`shell`, `exec`, `srv`), and three agents (IaC, FinOps, SRE) on the Anthropic SDK and the StackQL MCP server.
