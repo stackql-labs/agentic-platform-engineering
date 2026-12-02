@@ -93,6 +93,9 @@ A statement from a file, with variables. The first line shows it after templatin
 
 ```bash
 stackql exec -i primer/queries/hostnames.iql --iqldata primer/queries/vars.jsonnet --var zone=$CLOUDFLARE_ZONE_NAME --var region=$AWS_REGION --dryrun --output text
+```
+
+```bash
 stackql exec -i primer/queries/hostnames.iql --iqldata primer/queries/vars.jsonnet --var zone=$CLOUDFLARE_ZONE_NAME --var region=$AWS_REGION --output csv
 ```
 
