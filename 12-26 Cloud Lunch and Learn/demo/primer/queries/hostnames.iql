@@ -1,0 +1,14 @@
+-- which hostname points at which instance: Cloudflare joined to AWS on the address.
+-- zone and region come from vars.jsonnet (--iqldata), which takes them from --var
+SELECT d.name AS hostname, d.content AS ip, n.instance_id, n.availability_zone
+FROM cloudflare.zones.zones z
+INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+INNER JOIN (
+  SELECT json_extract(association, '$.publicIp')  AS public_ip,
+         json_extract(attachment, '$.instanceId') AS instance_id,
+         availability_zone
+  FROM aws.ec2.network_interfaces
+  WHERE region = '{{ .region }}'
+) n ON d.content = n.public_ip
+WHERE z.name = '{{ .zone }}'
+  AND d.type = 'A';

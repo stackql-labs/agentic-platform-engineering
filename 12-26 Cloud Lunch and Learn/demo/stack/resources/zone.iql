@@ -1,0 +1,4 @@
+/*+ exports */
+SELECT id AS zone_id
+FROM cloudflare.zones.zones
+WHERE name = '{{ zone_name }}'

@@ -1,0 +1,110 @@
+#
+# lunch-and-learn - a small estate to query in the primer and to point the agents at
+#
+# Two EC2 instances in one region and three A records in a Cloudflare zone. Each record's
+# comment names the GitHub repository that owns the hostname, so one statement can join
+# three providers. Two things are wrong on purpose, for the agents to find:
+#
+#   lnl-worker   a larger type than dev allows, a cost centre nobody approved, and a
+#                public address that no record points at          (FinOps)
+#   lnl-legacy   a record that points at an address nothing runs on (SRE)
+#
+# Run from the demo folder:
+#
+#   source .env && stackql-deploy build stack demo
+#   source .env && stackql-deploy test stack demo
+#   source .env && stackql-deploy teardown stack demo
+#
+version: 1
+name: lunch-and-learn
+description: two instances and three DNS records across aws, cloudflare and github
+providers:
+  - aws::v26.08.00444
+  - cloudflare::v26.07.00424
+  - github::v26.08.00448
+
+globals:
+  - name: region
+    value: "{{ AWS_REGION }}"
+  - name: zone_name
+    value: "{{ CLOUDFLARE_ZONE_NAME }}"
+
+resources:
+
+  # first, so a token that cannot see the zone stops the build before anything is created
+  - name: zone
+    type: query
+    description: the Cloudflare zone id, looked up from the zone name
+    props: []
+    exports:
+      - zone_id
+
+  - name: ami
+    type: query
+    description: the current Amazon Linux 2023 arm64 image, read from the public SSM parameter
+    props: []
+    exports:
+      - ami_id
+
+  - name: web_server
+    file: instance.iql
+    description: one t4g.nano in the default VPC, default security group (no inbound), no key pair
+    props:
+      - name: instance_name
+        value: lnl-web
+      - name: instance_type
+        value: t4g.nano
+      - name: owner
+        value: platform-team
+      - name: cost_centre
+        value: devrel
+    exports:
+      - instance_id
+      - public_ip
+
+  - name: dns_app
+    file: dns_record.iql
+    description: lnl-app.<zone> points at the web server
+    props:
+      - name: host
+        value: lnl-app
+      - name: target_ip
+        value: "{{ public_ip }}"
+      - name: owner_repo
+        value: stackql
+
+  - name: dns_api
+    file: dns_record.iql
+    description: lnl-api.<zone> points at the web server
+    props:
+      - name: host
+        value: lnl-api
+      - name: target_ip
+        value: "{{ public_ip }}"
+      - name: owner_repo
+        value: stackql-deploy-rs
+
+  - name: dns_legacy
+    file: dns_record.iql
+    description: a record left pointing at an address nothing runs on (203.0.113.0/24 is reserved for documentation)
+    props:
+      - name: host
+        value: lnl-legacy
+      - name: target_ip
+        value: 203.0.113.10
+      - name: owner_repo
+        value: stackql-middleware
+
+  # last, so the web server's exports are the ones the records above used
+  - name: worker
+    file: instance.iql
+    description: a second instance with the FinOps findings on it (type, cost centre, unused public address)
+    props:
+      - name: instance_name
+        value: lnl-worker
+      - name: instance_type
+        value: t4g.small
+      - name: owner
+        value: data-team
+      - name: cost_centre
+        value: tbc
