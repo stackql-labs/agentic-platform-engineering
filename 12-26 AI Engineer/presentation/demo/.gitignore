@@ -1,6 +1,6 @@
 node_modules/
 .env
-stackql-credentials.env
-evidence/
 .stackql/
+.stackql-deploy-exports
+runs/
 *.log
