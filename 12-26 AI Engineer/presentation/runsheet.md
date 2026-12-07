@@ -363,3 +363,14 @@ None of these stops the talk.
 | 17 | the diagram label "one zone, WAF edit" and the quote's "one statement" describe an earlier demo. The notes now say so |
 | 20 | the ordered checklist the abstract promises is not on the slide |
 | 21 | the QR code goes to `github.com/stackql/stackql`, not to the demo |
+
+## Demo voiceover
+
+Six lines to say while the recording plays. They follow the order things happen on screen, and they work over either clip.
+
+- **Three agents, one live estate, all at once.** This is this morning's run, recorded. No state file, and no cloud keys in any model.
+- **Everyone reads first.** Query before mutation: each agent looks at the live state, with SQL, before it proposes anything.
+- **The drift is repaired.** Someone changed a DNS record at 3am. It is within policy, so no person is needed, and the platform reads it back before it calls it applied.
+- **The delete is refused.** Destroying is a decision for a person. The gate says no, whatever the prompt says.
+- **Two agents, the same fix, one write.** The platform looks again before it decides, sees it is already so, and sends nothing.
+- **The escalation waits for a person.** It is approved, then filed. Every proposal and every decision is in one record.
