@@ -92,6 +92,8 @@ The model has two tools at most: `run_select_query` and, if its front matter lis
 
 A statement that passes is sent to the agent's own server, which is in `safe` mode and asks before every write. The runner answers yes only for the statement the gate cleared. Then the platform reads the result back and only then calls it APPLIED.
 
+A held write waits at a prompt. Whatever was typed before the prompt appeared is thrown away first, and a dim line says so, because an approval can only be given to a statement that is on screen.
+
 Writes to the same resource take turns, so when two agents chase the same fix, the second one's look sees the first one's write. After REFUSED for good or DECLINED, the model gets no more tools, only a report. Its report is then checked against the platform's record: a report that claims an outcome the platform did not give (a REFUSED for a statement never proposed, for example) is sent back once.
 
 The servers hold the cloud credentials, passed to them by name. The model sees tool names, SQL and rows. The facts the gate decides on come from the platform's own `read_only` server, which no model can reach.
@@ -131,7 +133,7 @@ npm test
 npm run typecheck
 ```
 
-The tests run offline with placeholder settings: no `.env`, no key, no network, no model. They cover every gate rule, the agent loop against a scripted model and a stand-in server (repair and read back, two agents on one record, held and declined, held and approved, an issue already open, the report check, look first, a `read_only` agent), and the console layout.
+The tests run offline with placeholder settings: no `.env`, no key, no network, no model. They cover every gate rule, the agent loop against a scripted model and a stand-in server (repair and read back, two agents on one record, held and declined, held and approved, an issue already open, the report check, look first, a `read_only` agent), the console layout, and keys typed before a question being thrown away.
 
 ## Teardown
 
@@ -168,6 +170,16 @@ Retested later on 7 December 2026 after moving to stackql 1.2.1028, and `@stackq
 | `npm run agents` again, then `npm run reset` twice, then `npm run estate` | nothing to change, the DELETE refused again, the issue already open; the first reset closed the issue and drifted `aie-api`, the second found nothing to change; the starting state | 13 s for the agents |
 | `npm test` and `npm run typecheck`, on Windows and in WSL | 36 tests passed; no type errors | |
 
+Retested on the evening of 7 December 2026, after the approval prompt was changed to throw away keys typed before it. The versions are as above, with Node 26.13.0 in WSL.
+
+| Step | Result | Time |
+| --- | --- | --- |
+| before the change: `npm run agents` with one stray Enter 3 s after the start | the prompt took the buffered Enter as its default, no: DECLINED with no pause | 27 s |
+| after the change: `npm run agents` with a stray Enter at 3 s and a stray `y` at 6 s, then `y` and Enter at the prompt | the prompt showed "keys typed before this question was shown were ignored" and waited; the answer typed afterwards approved the write; the issue was filed and read back | 41 s |
+| `npm run agents` with nothing typed early, answering `y`, then `npm run events -- --writes` | no "ignored" line; 2 applied, 1 already so, 1 held and approved, 1 refused | 38 s from Enter to the scoreboard |
+| `npm run reset`, then `npm run estate` | the starting state | |
+| `npm test` and `npm run typecheck`, on Windows and in WSL | 37 tests passed; no type errors | |
+
 What the rehearsals changed:
 
 - A fresh pseudo-terminal reports 0 columns. The frame width now falls back to `COLUMNS`, then to 112, and is never under 60.
@@ -177,3 +189,4 @@ What the rehearsals changed:
 - Node takes about 10 s to load the OpenAI SDK and the MCP client from the Windows drive in WSL. The header now shows first, so the screen is not blank while they load.
 - Once, iac wrote REFUSED for a DELETE it never proposed. Its instructions no longer predict the outcome, the contract says an outcome is only what the platform answered, and the runner now checks every report against the record.
 - Once, finops put a PASS row for FIN-01 ("all aie- instances have an allowed cost centre") beside the FIN-01 failure on `aie-worker`. Its report now lists failures only, without a Result column. Six `npm run finops` runs after the change each reported FIN-01, FIN-02 and FIN-03 on `aie-worker` and nothing else. `runs/rehearsal` was recorded before the change, so its replay still shows the Result column.
+- A second Enter pressed at the start of a run waited in the terminal's buffer and answered the approval prompt with its default, no. The prompt now throws away whatever was typed before it appeared, including a key typed without Enter, and says so. A stray key still echoes on screen where it was typed.

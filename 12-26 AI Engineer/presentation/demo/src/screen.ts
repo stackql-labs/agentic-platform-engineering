@@ -4,7 +4,8 @@
  *   - A frame is written in one piece, so three agents running at once never tear each
  *     other's output. Each agent's frames carry its badge.
  *   - When a person is asked to approve something, everyone else's output is held back until
- *     they answer, then shown in the order it happened.
+ *     they answer, then shown in the order it happened. Keys typed before the question was
+ *     on screen are thrown away first, so they cannot answer it.
  *   - Everything shown is also written, with its time, to the run's transcript, so
  *     `npm run replay` plays a run back at the speed it happened.
  *
@@ -67,6 +68,7 @@ export function ask(title: string, lines: string[], options: FrameOptions, quest
   const mine = turn.then(async () => {
     paused = true;
     emit(box(lines, { title, width: W, ...options }).join('\n'));
+    if ((await discardTyped()) > 0) emit(dim('  keys typed before this question was shown were ignored'));
     const answer = await prompt(question);
     if (transcript) appendFileSync(transcript, `${JSON.stringify({ t: Math.round(performance.now() - started), s: `${question}${answer}` })}\n`);
     emit('');
@@ -76,6 +78,45 @@ export function ask(title: string, lines: string[], options: FrameOptions, quest
   });
   turn = mine.catch(() => undefined);
   return mine;
+}
+
+/** the part of a terminal's input that discarding needs; a test passes a stand-in */
+export type KeyInput = {
+  isTTY?: boolean;
+  isRaw?: boolean;
+  setRawMode?: (mode: boolean) => unknown;
+  resume: () => unknown;
+  pause: () => unknown;
+  on: (event: 'data', listener: (chunk: Buffer | string) => void) => unknown;
+  off: (event: 'data', listener: (chunk: Buffer | string) => void) => unknown;
+};
+
+/**
+ * Throw away whatever was typed before a question is on screen, and say how many keys it was.
+ * A key pressed before a statement was shown cannot be an answer to it. Without this, a second
+ * Enter at the start of a run waited in the terminal's buffer and answered the approval with its
+ * default, no. Raw mode, so a key typed without Enter goes too. Input that is not a terminal
+ * (a pipe, a test) is left alone.
+ */
+export async function discardTyped(input: KeyInput = process.stdin, ms = 80): Promise<number> {
+  if (!input.isTTY || typeof input.setRawMode !== 'function') return 0;
+  const wasRaw = Boolean(input.isRaw);
+  let keys = 0;
+  let interrupted = false;
+  const drop = (chunk: Buffer | string): void => {
+    keys += chunk.length;
+    if (typeof chunk === 'string' ? chunk.includes('\x03') : chunk.includes(3)) interrupted = true;
+  };
+  input.setRawMode(true);
+  input.on('data', drop);
+  input.resume();
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  input.pause();
+  input.off('data', drop);
+  input.setRawMode(wasRaw);
+  // raw mode turns Ctrl+C into a byte, and it still means stop
+  if (interrupted) process.kill(process.pid, 'SIGINT');
+  return keys;
 }
 
 function prompt(question: string): Promise<string> {

@@ -102,3 +102,30 @@ test('an aside wraps under its own text, whatever colour its label carries', asy
   assert.equal(lines.length, 2);
   assert.equal(lines[1].search(/\S/), lines[0].indexOf('word'));
 });
+
+test('keys typed before a question are thrown away and counted; input that is not a terminal is left alone', async () => {
+  const { EventEmitter } = await import('node:events');
+  const { discardTyped } = await import('../src/screen.ts');
+  const typed = new EventEmitter();
+  const calls: string[] = [];
+  const terminal = {
+    isTTY: true,
+    isRaw: false,
+    setRawMode: (mode: boolean) => calls.push(`raw ${mode}`),
+    // a stray Enter and a y, waiting in the terminal's buffer, arrive as soon as reading starts
+    resume: () => {
+      calls.push('resume');
+      queueMicrotask(() => typed.emit('data', Buffer.from('\ny')));
+    },
+    pause: () => calls.push('pause'),
+    on: (event: 'data', listener: (chunk: Buffer | string) => void) => typed.on(event, listener),
+    off: (event: 'data', listener: (chunk: Buffer | string) => void) => typed.off(event, listener),
+  };
+  assert.equal(await discardTyped(terminal, 10), 2);
+  assert.deepEqual(calls, ['raw true', 'resume', 'pause', 'raw false']);
+  assert.equal(typed.listenerCount('data'), 0, 'nothing is left listening, so the question gets the next key');
+
+  calls.length = 0;
+  assert.equal(await discardTyped({ ...terminal, isTTY: false }, 10), 0);
+  assert.deepEqual(calls, [], 'a pipe is not read, so a piped answer still reaches the question');
+});

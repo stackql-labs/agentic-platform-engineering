@@ -56,6 +56,7 @@ What changes from run to run:
 - The wording of the reports, and an occasional grey `thinks` line (the model's reasoning summary). The outcomes do not change.
 - If a report claims an outcome the platform never gave, a yellow `checked  report sent back` line appears and the agent tries again. That is the report check working.
 - Typing `n` instead of `y` is a good outcome too: DECLINED, sre reports it and stops, and nothing is filed.
+- A dim line above the prompt, `keys typed before this question was shown were ignored`, means a key was pressed while the run was going. It was thrown away and the prompt is still waiting for you.
 
 ## If something fails on stage
 
