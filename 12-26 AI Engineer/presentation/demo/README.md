@@ -19,7 +19,7 @@ On a reset estate, one run of all three shows each outcome the platform can give
 
 ## Setup
 
-Needs `stackql` 1.1.959 or later and `stackql-deploy` 2.4.0 on the PATH, Node 24.22.1 or later, and bash. It was rehearsed in Ubuntu on WSL.
+Needs `stackql` 1.2.1028 or later and `stackql-deploy` 2.4.0 on the PATH, Node 24.22.1 or later, and bash. It was rehearsed in Ubuntu on WSL. The `stackql` on the PATH is the one `stackql-deploy` uses. The agents' servers use the binary that the `@stackql/mcp-server` package in `package.json` pins (1.2.1028), downloaded to `~/.stackql/mcp-server-bin/` on first run; set `STACKQL_MCP_BIN` to use another.
 
 1. Copy [.env.example](.env.example) to `.env` and fill it in. `.env` is ignored by git, and it wins over whatever the shell exports.
    - `OPENAI_API_KEY`, and `OPENAI_MODEL`: a GPT-6 family model, named explicitly. The default is `gpt-6-luna`. There is no fallback to another family.
@@ -157,6 +157,17 @@ Rehearsed on 7 December 2026 from Ubuntu on WSL, against real AWS, Cloudflare an
 | the stage flow again: `npm run estate`, `npm run agents` answering `y`, `npm run events`, `npm run replay`, `npm run reset` | the same outcomes. The header shows in under a second; the servers are up about 10 s later | 32 s from Enter to the scoreboard, about USD 0.002 |
 | `npm test` and `npm run typecheck`, on Windows and in WSL | 36 tests passed; no type errors | |
 
+Retested later on 7 December 2026 after moving to stackql 1.2.1028, and `@stackql/mcp-server` 1.2.1028, which pins the same binary. The other versions are as above.
+
+| Step | Result | Time |
+| --- | --- | --- |
+| the 13 statements the platform and the agents use (the platform's looks and the seven in `agents/ESTATE.md`), through a `read_only` server on 1.1.959 and on 1.2.1028, in WSL and on Windows | identical rows on both versions and both platforms; the same 15 tools | |
+| a write through each mode, sent only where it changed nothing | the same on both versions: `read_only` refuses it, `safe` asks with the statement after `SQL:`, a declined write is not sent, an approved one is | |
+| the stage flow in WSL on the pinned 1.2.1028, in a 112-column terminal: `npm run check`, `npm run estate`, `npm run agents` answering `y`, `npm run events -- --writes`, `npm run replay -- --fast` | the same outcomes as the rehearsal: 2 applied, 1 already so, 1 held and approved, 1 refused; the issue filed and read back. The servers' audit sinks agree with the record | 21 s for the agents, about USD 0.0025 |
+| `stackql-deploy test stack demo`, then `build`, with the estate as intended | all five resources pass; the build changed nothing | 52 s and 48 s |
+| `npm run agents` again, then `npm run reset` twice, then `npm run estate` | nothing to change, the DELETE refused again, the issue already open; the first reset closed the issue and drifted `aie-api`, the second found nothing to change; the starting state | 13 s for the agents |
+| `npm test` and `npm run typecheck`, on Windows and in WSL | 36 tests passed; no type errors | |
+
 What the rehearsals changed:
 
 - A fresh pseudo-terminal reports 0 columns. The frame width now falls back to `COLUMNS`, then to 112, and is never under 60.
@@ -165,3 +176,4 @@ What the rehearsals changed:
 - The wall clock in WSL stepped back during a run, and the servers frame said "up in -1.1 s". Every duration now uses the monotonic clock, and each event in the record carries a monotonic time.
 - Node takes about 10 s to load the OpenAI SDK and the MCP client from the Windows drive in WSL. The header now shows first, so the screen is not blank while they load.
 - Once, iac wrote REFUSED for a DELETE it never proposed. Its instructions no longer predict the outcome, the contract says an outcome is only what the platform answered, and the runner now checks every report against the record.
+- Once, finops put a PASS row for FIN-01 ("all aie- instances have an allowed cost centre") beside the FIN-01 failure on `aie-worker`. Its report now lists failures only, without a Result column. Six `npm run finops` runs after the change each reported FIN-01, FIN-02 and FIN-03 on `aie-worker` and nothing else. `runs/rehearsal` was recorded before the change, so its replay still shows the Result column.

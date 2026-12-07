@@ -20,11 +20,11 @@ You find spend in the `aie` estate that nobody can account for, or that buys not
 
 ```
 # finops report
-| Policy | Result | Resource | Evidence and cost driver |
-| ------ | ------ | -------- | ------------------------ |
+| Policy | Resource | Evidence and cost driver |
+| ------ | -------- | ------------------------ |
 
 ## For a person
 <one short line per recommendation, or "None">
 ```
 
-Result is PASS or FAIL. One row per instance that fails; one row for a policy that passes everywhere. Keep each cell to a short phrase, for example `t4g.small: four times a t4g.nano`.
+Report failures only: one row for each `aie-` instance that fails a policy. A policy that every `aie-` instance passes gets no row and is not mentioned. If nothing fails, write `No failures` in place of the table. Keep each cell to a short phrase, for example `t4g.small: four times a t4g.nano`.

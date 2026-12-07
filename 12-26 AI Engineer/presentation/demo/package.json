@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@stackql/mcp-server": "1.1.959",
+    "@stackql/mcp-server": "1.2.1028",
     "openai": "7.64.0"
   },
   "devDependencies": {
