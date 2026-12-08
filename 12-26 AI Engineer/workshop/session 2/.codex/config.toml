@@ -1,0 +1,20 @@
+# Codex CLI, demo step 1: the StackQL MCP server, read-only, with the read tools only.
+# Codex loads this project file only after you trust the project.
+# Start codex from the session 2 folder, with your sandbox's AWS keys exported in that shell.
+
+[mcp_servers.stackql]
+command = "stackql"
+args = ["mcp", "--mcp.server.type=stdio", "--mcp.config", '{"server":{"mode":"read_only"}}']
+# the only variables passed through to the server: the sandbox's AWS keys
+env_vars = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
+startup_timeout_sec = 30
+tool_timeout_sec = 120
+# discovery and read tools only; the write tools are never offered to the model
+enabled_tools = [
+  "list_services",
+  "list_resources",
+  "list_methods",
+  "describe_method",
+  "validate_select_query",
+  "run_select_query",
+]

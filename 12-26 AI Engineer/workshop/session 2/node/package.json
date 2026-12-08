@@ -1,0 +1,26 @@
+{
+  "name": "session-2-stackql-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Session 2: the StackQL MCP server in the OpenAI Agents SDK, then Lab 1, a read-only inventory and audit agent",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "connect": "node --env-file-if-exists=../.env 01-connect.ts",
+    "read-only": "node --env-file-if-exists=../.env 02-read-only.ts",
+    "lab1": "node --env-file-if-exists=../.env 03-inventory-agent.ts",
+    "solution": "node --env-file-if-exists=../.env solution/03-inventory-agent.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@openai/agents": "0.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  }
+}
