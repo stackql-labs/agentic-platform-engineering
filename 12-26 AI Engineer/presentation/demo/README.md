@@ -105,8 +105,9 @@ Each run writes a folder under `runs/` (ignored by git):
 | File | What it is |
 | --- | --- |
 | `events.jsonl` | every look, proposal and decision, by every agent, the platform and the person, with the rule that decided it. `npm run events` reads it |
-| `<server>.server-audit.jsonl` | each StackQL server's own audit sink: an independent record of what reached a provider |
 | `transcript.jsonl` | the screen, with timings. `npm run replay` plays it back |
+
+Each StackQL MCP server also writes its own audit log, as JSONL, to `logs/<run>/<server>.jsonl` (ignored by git). An agents run writes `platform.jsonl` and one file per agent; a reset writes `operator.jsonl` and `estate.jsonl`. There is one line per tool call: the time, the tool, the server's mode, the server's decision (`allow` for a read, `needs_approval_accepted` for a write the runner cleared), the statement and how long it took. It is an independent record of what reached a provider, so a write the gate refused or found already so is in `events.jsonl` and not in these files. `npm run events` counts them under the timeline. Runs made before 8 December 2026 have these files in the run folder as `<server>.server-audit.jsonl`, and `npm run events` reads either.
 
 A replay is a recording of a rehearsal. It says REPLAY above and below, and it should be introduced as one.
 
@@ -179,6 +180,18 @@ Retested on the evening of 7 December 2026, after the approval prompt was change
 | `npm run agents` with nothing typed early, answering `y`, then `npm run events -- --writes` | no "ignored" line; 2 applied, 1 already so, 1 held and approved, 1 refused | 38 s from Enter to the scoreboard |
 | `npm run reset`, then `npm run estate` | the starting state | |
 | `npm test` and `npm run typecheck`, on Windows and in WSL | 37 tests passed; no type errors | |
+
+Run on 8 December 2026, natively on Windows in PowerShell (Node 24.22.1), after the servers' audit logs were moved to `logs/`. The other versions are as above.
+
+| Step | Result | Time |
+| --- | --- | --- |
+| `npm run check` | four servers, 15 tools each; four empty log files in `logs/<run>/` | servers up in under 1 s |
+| `npm run agents -- --yes` | 2 applied, 1 already so, 1 held and approved, 1 refused; the issue filed and read back. `logs/<run>/` holds 20 lines: iac 2 reads and 1 write, sre 4 reads and 1 write, finops 4 reads, the platform 8 reads | 26.4 s for the agents |
+| `npm run events -- --writes` | the same counts, read from `logs/<run>/`; with `runs/rehearsal`, read from the run folder as before | |
+| `npm run reset` | closed the issue and drifted `aie-api`; the starting state. `operator.jsonl` and `estate.jsonl` written | |
+| `npm test` and `npm run typecheck` | 37 tests passed; no type errors | |
+
+On Windows, `npm run agents` does not exit after its approval prompt has been answered at the keyboard: it stays after the scoreboard until a key is pressed. `--yes` and `--no` are not affected, and neither is WSL.
 
 What the rehearsals changed:
 

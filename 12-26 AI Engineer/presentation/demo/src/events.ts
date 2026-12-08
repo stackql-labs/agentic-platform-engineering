@@ -84,14 +84,19 @@ function main(): void {
     return line;
   });
 
-  // the servers' own records
-  const audits = readdirSync(dir).filter((f) => f.endsWith('.server-audit.jsonl')).sort();
+  // the servers' own records: logs/<run>/<server>.jsonl, or beside the record in a run made
+  // before the logs folder (<server>.server-audit.jsonl)
+  const logs = path.join(cfg.logsDir, path.basename(dir));
+  const inLogs = existsSync(logs);
+  const from = inLogs ? logs : dir;
+  const suffix = inLogs ? '.jsonl' : '.server-audit.jsonl';
+  const audits = readdirSync(from).filter((f) => f.endsWith(suffix)).sort();
   const auditLines = audits.map((f) => {
-    const rows = readFileSync(path.join(dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { tool?: string; decision?: string });
+    const rows = readFileSync(path.join(from, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { tool?: string; decision?: string });
     const reads = rows.filter((r) => r.tool === 'run_select_query').length;
     const writes = rows.filter((r) => r.tool === 'run_mutation_query');
     const accepted = writes.filter((r) => /accept|allow/.test(r.decision ?? '')).length;
-    const label = f.replace('.server-audit.jsonl', '');
+    const label = f.slice(0, -suffix.length);
     const w = `${accepted} write${accepted === 1 ? '' : 's'} accepted`;
     return `${lead(label)}  ${String(reads).padStart(3)} reads   ${w.padEnd(18)} ${writes.length - accepted > 0 ? red(`${writes.length - accepted} refused`) : dim('0 refused')}   ${dim(f)}`;
   });
@@ -101,6 +106,7 @@ function main(): void {
     '',
     bold('the servers\' own audit sinks') + dim('   what actually reached a provider, recorded by each StackQL server'),
     ...auditLines,
+    ...(inLogs ? [dim(`in ${path.relative(process.cwd(), logs)}, one JSON line per tool call`)] : []),
   ], { edge: magenta, note: `${shown.length} events` });
 }
 

@@ -3,4 +3,5 @@ node_modules/
 .stackql/
 .stackql-deploy-exports
 runs/
+logs/
 *.log

@@ -67,6 +67,8 @@ export const cfg = {
   /** where providers are cached. Empty: the launcher's default, ~/.stackql */
   approot: env('STACKQL_APPROOT', ''),
   runsDir: path.join(demoRoot, 'runs'),
+  /** each StackQL MCP server's own audit log, JSONL: logs/<run>/<server>.jsonl */
+  logsDir: path.join(demoRoot, 'logs'),
 };
 
 /** the settings a markdown file may name as {{ NAME }}. None of them is a secret */
@@ -101,10 +103,17 @@ export function cost(usage: { input: number; cached: number; output: number }): 
   return ((usage.input - usage.cached) * p.input + usage.cached * p.cached + usage.output * p.output) / 1_000_000;
 }
 
-/** one folder per run: the record, the transcript, each server's audit sink */
+/** one folder per run: the record and the transcript */
 export function newRunDir(kind = 'run'): string {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').replace('Z', '');
   const dir = path.join(cfg.runsDir, `${stamp}-${kind}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** where a run's StackQL MCP servers write their audit logs: logs/<the run's folder name> */
+export function logDir(runDir: string): string {
+  const dir = path.join(cfg.logsDir, path.basename(runDir));
   mkdirSync(dir, { recursive: true });
   return dir;
 }

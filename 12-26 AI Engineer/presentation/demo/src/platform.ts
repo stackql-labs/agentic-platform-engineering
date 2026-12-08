@@ -12,8 +12,10 @@
  *              for the exact statement the gate has just cleared. full_access is used by the
  *              operator's reset script, which has no model.
  *
- *   the record Each server writes its own audit sink, one JSON line per tool call, beside the
- *              run's own record. Two independent records of the same run.
+ *   the record Each server writes its own audit log, one JSON line per tool call, to
+ *              logs/<run>/<server>.jsonl: the time, the tool, the mode, the server's decision,
+ *              the statement. The run's own record is in runs/<run>. Two independent records
+ *              of the same run.
  */
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,7 +24,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
-import { cfg, demoRoot } from './config.ts';
+import { cfg, demoRoot, logDir } from './config.ts';
 
 export type Mode = 'read_only' | 'safe' | 'full_access';
 export type Row = Record<string, unknown>;
@@ -74,7 +76,7 @@ export async function startPlatform(options: PlatformOptions): Promise<Platform>
   const launcher = path.join(demoRoot, 'node_modules', '@stackql', 'mcp-server', 'bin', 'stackql-mcp.js');
   if (!existsSync(launcher)) throw new Error('the StackQL MCP launcher is not installed. Run `npm install` in the demo folder');
 
-  const auditFile = path.join(runDir, `${label}.server-audit.jsonl`);
+  const auditFile = path.join(logDir(runDir), `${label}.jsonl`);
   const stderrFile = path.join(runDir, `${label}.server-stderr.log`);
   const serverConfig = { server: { mode, audit: { disabled: false, format: 'jsonl', file: { path: auditFile } } } };
 

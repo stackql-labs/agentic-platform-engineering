@@ -100,7 +100,7 @@ async function main(): Promise<void> {
     serverLine(platformServer, badge('GATE  ', 240), 'nothing: the platform\'s own looks'),
     ...agentServers.map((p, i) => serverLine(p, tag(specs[i]), specs[i].writes.length > 0 ? 'run_select_query, run_mutation_query' : 'run_select_query')),
     '',
-    dim(`Each server offers ${platformServer.tools.length} tools and holds ${platformServer.credentials.length} keys. Audit sinks in ${path.relative(process.cwd(), runDir)}`),
+    dim(`Each server offers ${platformServer.tools.length} tools and holds ${platformServer.credentials.length} keys. MCP audit logs in ${path.relative(process.cwd(), path.dirname(platformServer.auditFile))}`),
   ], { edge: grey });
 
   try {

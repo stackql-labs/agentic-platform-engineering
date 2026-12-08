@@ -3,7 +3,7 @@
  * order they happened. Each event names who did it and why (the policy rule, the approver),
  * so what happened and why are the same record. `npm run events` reads it back.
  *
- * The StackQL servers keep their own audit sinks beside it, one per server: a second,
+ * The StackQL servers keep their own audit logs in logs/<run>, one per server: a second,
  * independent record of every statement that reached a provider.
  */
 import { appendFileSync } from 'node:fs';
