@@ -9,13 +9,20 @@ import os
 import sys
 from pathlib import Path
 
-from agents import Agent, RunHooks, Runner, trace
+from agents import Agent, Runner, add_trace_processor, trace
 from agents.mcp import MCPServerStdio, create_static_tool_filter
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # local_trace.py is in the python folder
+from local_trace import LocalTraceFile  # noqa: E402
 
 SESSION_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(SESSION_DIR / ".env")
 INSTRUCTIONS = (SESSION_DIR / "instructions" / "inventory.solution.md").read_text(encoding="utf-8")
+
+# Keep a copy of each trace in traces/, to read without signing in to the OpenAI dashboard.
+traces = LocalTraceFile()
+add_trace_processor(traces)
 
 # The server process gets these variables from us, by name, and nothing else.
 AWS_CREDENTIALS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
@@ -31,11 +38,6 @@ READ_TOOLS = [
 ]
 
 TASK = "Report what is deployed in my sandbox, then run the audit checks."
-
-
-class ShowToolCalls(RunHooks):
-    async def on_tool_start(self, context, agent, tool):
-        print(f"  tool call: {tool.name} {getattr(context, 'tool_arguments', '')}")
 
 
 async def main() -> None:
@@ -63,10 +65,15 @@ async def main() -> None:
             mcp_servers=[stackql],
         )
         with trace("Session 2 - Lab 1 inventory") as session_trace:
-            result = await Runner.run(agent, task, max_turns=40, hooks=ShowToolCalls())
+            result = Runner.run_streamed(agent, task, max_turns=40)
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and event.data.type == "response.output_text.delta":
+                    print(event.data.delta, end="", flush=True)
+                elif event.type == "run_item_stream_event" and event.name == "tool_called":
+                    print(f"[tool call: {event.item.raw_item.name} {event.item.raw_item.arguments}]")
+            print()
 
-    print(f"\n{result.final_output}")
-    print(f"\nTrace: https://platform.openai.com/logs/trace?trace_id={session_trace.trace_id}")
+    print(f"\nTrace: {traces.path(session_trace.trace_id)}")
 
 
 if __name__ == "__main__":

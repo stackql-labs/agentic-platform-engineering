@@ -1,6 +1,6 @@
-"""Step 1: the smallest agent. An Agent, Runner.run and final_output.
+"""Step 1: the smallest agent. An Agent, run with Runner.run_streamed, the answer streamed as it is written.
 
-The agent has no tools yet, so watch what it says about your sandbox.
+The agent has no tools yet, so watch what it says about live weather.
 """
 
 import asyncio
@@ -12,9 +12,9 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 agent = Agent(
-    name="Sandbox assistant",
+    name="Assistant",
     instructions=(
-        "You answer questions about the user's cloud sandbox. "
+        "You answer the user's questions with your tools. "
         "Answer only from what your tools return. "
         "If no tool can answer the question, say so."
     ),
@@ -23,8 +23,11 @@ agent = Agent(
 
 
 async def main() -> None:
-    result = await Runner.run(agent, "What is running in my sandbox right now?")
-    print(result.final_output)
+    result = Runner.run_streamed(agent, "What is the weather in Sydney right now?")
+    async for event in result.stream_events():
+        if event.type == "raw_response_event" and event.data.type == "response.output_text.delta":
+            print(event.data.delta, end="", flush=True)
+    print()
 
 
 if __name__ == "__main__":

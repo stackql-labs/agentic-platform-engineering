@@ -3,10 +3,15 @@
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Agent, MCPServerStdio, createMCPToolStaticFilter, run, withTrace } from '@openai/agents';
+import { Agent, MCPServerStdio, addTraceProcessor, createMCPToolStaticFilter, run, withTrace } from '@openai/agents';
+import { LocalTraceFile } from '../local-trace.ts';
 
 const sessionDir = fileURLToPath(new URL('../..', import.meta.url));
 const INSTRUCTIONS = readFileSync(new URL('../../instructions/inventory.solution.md', import.meta.url), 'utf8');
+
+// Keep a copy of each trace in traces/, to read without signing in to the OpenAI dashboard.
+const traces = new LocalTraceFile();
+addTraceProcessor(traces);
 
 // The server process gets these variables from us, by name, and nothing else.
 const AWS_CREDENTIALS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
@@ -45,15 +50,21 @@ try {
     model: 'gpt-6-luna',
     mcpServers: [stackql],
   });
-  agent.on('agent_tool_start', (_context, tool, { toolCall }) => {
-    console.log(`  tool call: ${tool.name} ${'arguments' in toolCall ? toolCall.arguments : ''}`);
-  });
 
-  await withTrace('Session 2 - Lab 1 inventory', async (trace) => {
-    const result = await run(agent, task, { maxTurns: 40 });
-    console.log(`\n${result.finalOutput}`);
-    console.log(`\nTrace: https://platform.openai.com/logs/trace?trace_id=${trace.traceId}`);
+  const traceId = await withTrace('Session 2 - Lab 1 inventory', async (trace) => {
+    const result = await run(agent, task, { maxTurns: 40, stream: true });
+    for await (const event of result) {
+      if (event.type === 'raw_model_stream_event' && event.data.type === 'output_text_delta') {
+        process.stdout.write(event.data.delta);
+      } else if (event.type === 'run_item_stream_event' && event.item.type === 'tool_call_item') {
+        const call = event.item.rawItem;
+        if (call.type === 'function_call') console.log(`[tool call: ${call.name} ${call.arguments}]`);
+      }
+    }
+    await result.completed;
+    return trace.traceId;
   });
+  console.log(`\n\nTrace: ${traces.path(traceId)}`);
 } finally {
   await stackql.close();
 }

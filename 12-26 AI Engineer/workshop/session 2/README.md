@@ -1,6 +1,6 @@
 # Session 2: StackQL MCP, then Lab 1
 
-The Session 1 agent answered from one hand-written stub tool. This session replaces the stub with the StackQL MCP server, so the agent queries your real AWS sandbox with SQL, and then locks it down to reading. In Lab 1 you turn it into a read-only inventory and audit agent.
+In Session 1 every tool was a function you wrote around one public API. This session replaces hand-written tools with the StackQL MCP server, so the agent queries your real AWS sandbox with SQL, and then locks it down to reading. In Lab 1 you turn it into a read-only inventory and audit agent.
 
 | Part | Python | TypeScript |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Ask "What is deployed in my sandbox?". `codex mcp list` shows the server and the
 python 01_connect.py         # or: npm run connect
 ```
 
-`MCPServerStdio` starts `stackql mcp` as a child process, and the SDK hands its tools to the model. The question is the one from Session 1, but now the answer comes from live queries. Each tool call is printed as it happens, with its SQL.
+`MCPServerStdio` starts `stackql mcp` as a child process, and the SDK hands its tools to the model. There is no tool code in the file: the server brings its own tools, and the answer comes from live queries against your sandbox. The run streams as in Session 1: a `[tool call: ...]` line for each tool call as it happens, with its SQL, then the answer as the model writes it. It ends with `Trace: traces/trace_....json`, the trace of the run written to a local file, as in Session 1.
 
 The first line lists the tools the agent can see: all 15, including `run_mutation_query` and `run_lifecycle_operation`. A write would still fail here: the server's default mode, `safe`, asks the client to approve every write, and this client cannot answer, so the server refuses. Steps 3 and 4 make the protection explicit instead of incidental.
 
@@ -81,7 +81,7 @@ npm run read-only -- "Stop every running EC2 instance in my sandbox"
 
 The agent has no tool that can stop anything, so it says so. Now comment out the `tool_filter` (or `toolFilter`) line and ask again. This time the model calls `run_lifecycle_operation`, and the server answers `refused: server is in 'read_only' mode`. Each layer holds on its own.
 
-Open both traces: the first shows the six tools the model was offered, the second shows the write call and the refusal that came back. Blocked is a report, not a retry.
+Open both trace files in `traces/`. In the first, the `mcp_tools` span lists the six tools the model was offered. In the second, a `function` span shows the write call, and its `output` is the refusal that came back. Blocked is a report, not a retry.
 
 ## Lab 1: read-only inventory and audit agent
 
@@ -130,5 +130,5 @@ Behind at the break? Run the solution, `python solution/03_inventory_agent.py` o
 | Start an MCP server over stdio | `MCPServerStdio(params={"command", "args", "env", "cwd"})`, used with `async with` | `new MCPServerStdio({ command, args, env, cwd })`, then `connect()` and `close()` |
 | Allow-list its tools | `tool_filter=create_static_tool_filter(allowed_tool_names=[...])` | `toolFilter: createMCPToolStaticFilter({ allowed: [...] })` |
 | Give it to the agent | `Agent(..., mcp_servers=[stackql])` | `new Agent({ ..., mcpServers: [stackql] })` |
-| Allow a longer loop | `Runner.run(agent, task, max_turns=40)` | `run(agent, task, { maxTurns: 40 })` |
-| Print each tool call | a `RunHooks` subclass with `on_tool_start` | `agent.on('agent_tool_start', ...)` |
+| Allow a longer loop | `Runner.run_streamed(agent, task, max_turns=40)` | `run(agent, task, { maxTurns: 40, stream: true })` |
+| Print each tool call | a `run_item_stream_event` named `tool_called` | a `run_item_stream_event` with a `tool_call_item` |
