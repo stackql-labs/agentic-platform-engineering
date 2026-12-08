@@ -1,0 +1,32 @@
+{
+  "name": "query-before-mutation-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Three agents, one estate: the OpenAI SDK (Responses API), a StackQL MCP server per agent, and a policy gate in code that applies, holds or refuses every write",
+  "engines": {
+    "node": "^22.23.4 || >=24.22.1"
+  },
+  "scripts": {
+    "agents": "node src/run.ts",
+    "iac": "node src/run.ts iac",
+    "sre": "node src/run.ts sre",
+    "finops": "node src/run.ts finops",
+    "check": "node src/run.ts --check",
+    "estate": "node src/ops.ts estate",
+    "reset": "node src/ops.ts reset",
+    "events": "node src/events.ts",
+    "replay": "node src/replay.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@stackql/mcp-server": "1.2.1028",
+    "openai": "7.64.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.0",
+    "typescript": "5.9.3"
+  }
+}

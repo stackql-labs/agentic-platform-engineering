@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>one run, a pane per agent</title>
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-canvas/lib/addon-canvas.js"></script>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0c0c; color: #cccccc; font-family: "Segoe UI", Arial, sans-serif; }
+  #grid { display: grid; grid-template-columns: 960px 960px; grid-template-rows: 528px 528px; width: 1920px; height: 1056px; }
+  .tile { position: relative; box-sizing: border-box; overflow: hidden; border-bottom: 1px solid #3a3a3a; }
+  .tile:nth-child(odd) { border-right: 1px solid #3a3a3a; }
+  .bar { height: 38px; display: flex; align-items: center; gap: 12px; padding-right: 12px; background: #171717; border-bottom: 1px solid #3a3a3a; white-space: nowrap; overflow: hidden; }
+  .name { font: 700 20px "Cascadia Mono", Consolas, monospace; color: #ffffff; height: 38px; line-height: 38px; padding: 0 14px; min-width: 76px; }
+  .job { flex: 1 1 auto; min-width: 0; font-size: 16px; color: #a0a0a0; overflow: hidden; text-overflow: ellipsis; }
+  .now { font: 600 15px "Cascadia Mono", Consolas, monospace; }
+  .chips { display: flex; gap: 8px; }
+  .chip { font: 700 15px "Cascadia Mono", Consolas, monospace; padding: 2px 8px; border: 2px solid currentColor; border-radius: 4px; }
+  .term { position: absolute; top: 39px; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-top: 6px; }
+  .xterm-viewport { overflow: hidden !important; scrollbar-width: none; }
+  .xterm-viewport::-webkit-scrollbar { display: none; }
+  #foot { height: 24px; line-height: 23px; padding: 0 14px; display: flex; justify-content: space-between; font-size: 14px; color: #909090; }
+  #clock { font: 600 14px "Cascadia Mono", Consolas, monospace; color: #b0b0b0; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<div id="foot"><span id="caption"></span><span id="clock"></span></div>
+<script>
+  const terms = {};
+  const bars = {};
+
+  // cfg: { tiles: [{ id, name, colour, job }], cols, theme, caption }
+  window.setup = async (cfg) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const grid = document.getElementById('grid');
+    document.getElementById('caption').textContent = cfg.caption;
+    for (const t of cfg.tiles) {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.innerHTML = '<div class="bar"><span class="name"></span><span class="job"></span><span class="now"></span><span class="chips"></span></div><div class="term"></div>';
+      tile.querySelector('.name').textContent = t.name;
+      tile.querySelector('.name').style.background = t.colour;
+      tile.querySelector('.job').textContent = t.job;
+      grid.appendChild(tile);
+      const term = new Terminal({
+        cols: cfg.cols, rows: 10, theme: cfg.theme, fontFamily: '"Cascadia Mono", Consolas, monospace', fontSize: 12,
+        convertEol: true, disableStdin: true, cursorBlink: false, cursorStyle: 'block', cursorInactiveStyle: 'block', scrollback: 2000, allowProposedApi: true,
+      });
+      term.open(tile.querySelector('.term'));
+      term.loadAddon(new CanvasAddon.CanvasAddon());
+      term.write('\x1b[?25l');
+      terms[t.id] = term;
+      bars[t.id] = { now: tile.querySelector('.now'), chips: tile.querySelector('.chips'), box: tile.querySelector('.term') };
+    }
+    await document.fonts.ready;
+    await wait(200);
+    // the largest font at which the columns fit a tile with a margin
+    const all = Object.values(terms);
+    const first = all[0];
+    const cell = () => {
+      const r = first.element.querySelector('.xterm-screen').getBoundingClientRect();
+      return { w: r.width / first.cols, h: r.height / first.rows };
+    };
+    const room = bars[cfg.tiles[0].id].box.getBoundingClientRect();
+    let size = 24;
+    let c;
+    for (; size >= 6; size--) {
+      first.options.fontSize = size;
+      await wait(80);
+      c = cell();
+      if (c.w * cfg.cols <= room.width - 12) break;
+    }
+    const rows = Math.floor((room.height - 8) / c.h);
+    for (const term of all) {
+      term.options.fontSize = size;
+      term.resize(cfg.cols, rows);
+    }
+    await wait(300);
+    c = cell();
+    const left = Math.floor((room.width - c.w * cfg.cols) / 2);
+    for (const id of Object.keys(bars)) bars[id].box.style.paddingLeft = left + 'px';
+    await wait(100);
+    return { size, cols: first.cols, rows: first.rows, cellWidth: c.w, cellHeight: c.h, left, renderer: first.element.querySelector('canvas') ? 'canvas' : 'dom' };
+  };
+
+  // steps: [{ t (ms), pane, text?, now?: { text, colour }, chip?: { text, colour } }], shown `lead` ms after the call
+  window.play = (steps, lead, endAt) => new Promise((resolve) => {
+    const clock = document.getElementById('clock');
+    const began = performance.now() + lead;
+    for (const s of steps) {
+      setTimeout(() => {
+        if (s.text !== undefined) terms[s.pane].write(s.text);
+        const bar = bars[s.pane];
+        if (s.now) { bar.now.textContent = s.now.text; bar.now.style.color = s.now.colour; }
+        if (s.chip) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = s.chip.text;
+          chip.style.color = s.chip.colour;
+          bar.chips.appendChild(chip);
+          bar.now.textContent = '';
+        }
+      }, lead + s.t);
+    }
+    const tick = setInterval(() => {
+      const at = Math.min(Math.max(performance.now() - began, 0), endAt);
+      clock.textContent = '+' + (at / 1000).toFixed(1) + ' s';
+      if (at >= endAt) { clearInterval(tick); resolve(); }
+    }, 100);
+  });
+
+  window.wrapped = () => Object.values(terms).reduce((n, term) => {
+    const b = term.buffer.active;
+    for (let i = 0; i < b.length; i++) if (b.getLine(i).isWrapped) n++;
+    return n;
+  }, 0);
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "query-before-mutation-demo-recorder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Records the demo terminal to MP4: ttyd, a headless browser, ffmpeg",
+  "dependencies": {
+    "@xterm/addon-canvas": "0.7.0",
+    "@xterm/xterm": "5.5.0",
+    "puppeteer-core": "26.0.0"
+  }
+}

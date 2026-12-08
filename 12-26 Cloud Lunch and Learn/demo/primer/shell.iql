@@ -1,0 +1,125 @@
+-- StackQL primer: statements for `stackql shell`.
+-- Run from the demo folder after `source .env`, with the stack built. Paste one statement at a time.
+-- The region (ap-southeast-2), the zone (stackql.xyz) and the org (stackql) are written in;
+-- change them here if your .env says otherwise.
+
+-- 1. the providers installed here
+SHOW PROVIDERS;
+
+-- 2. discovery: services, resources, methods, columns
+SHOW SERVICES IN aws LIKE '%ec2%';
+SHOW RESOURCES IN cloudflare.dns;
+SHOW METHODS IN cloudflare.dns.zones_dns_records;
+DESCRIBE aws.ec2.instance_status;
+
+-- 3. one provider: EC2 instances in Sydney, read live from the API
+SELECT instance_type, architecture, private_ip_address, launch_time
+FROM aws.ec2.instances
+WHERE region = 'ap-southeast-2';
+
+-- 4. a join inside one provider: each instance's name and state
+SELECT t.value AS name, s.instance_id, json_extract(s.instance_state, '$.name') AS state
+FROM aws.ec2.instance_status s
+INNER JOIN aws.ec2.tags t ON s.instance_id = t.resource_id
+WHERE s.region = 'ap-southeast-2'
+  AND s.IncludeAllInstances = true
+  AND t.region = 'ap-southeast-2'
+  AND t.key = 'Name'
+  AND t.Filter = '[{"Name": "resource-type", "Value": ["instance"]}]';
+
+-- 5. a second provider, the same language: the A records in a Cloudflare zone, found by name
+SELECT d.name, d.type, d.content, d.ttl, d.comment
+FROM cloudflare.zones.zones z
+INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+WHERE z.name = 'stackql.xyz'
+  AND d.type = 'A';
+
+-- 6. two providers, one join: which hostname points at which instance
+SELECT d.name AS hostname, d.content AS ip, n.instance_id, n.availability_zone
+FROM cloudflare.zones.zones z
+INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+INNER JOIN (
+  SELECT json_extract(association, '$.publicIp')  AS public_ip,
+         json_extract(attachment, '$.instanceId') AS instance_id,
+         availability_zone
+  FROM aws.ec2.network_interfaces
+  WHERE region = 'ap-southeast-2'
+) n ON d.content = n.public_ip
+WHERE z.name = 'stackql.xyz'
+  AND d.type = 'A';
+
+-- 7. three providers and two CTEs: each hostname, the instance behind it, the repository that owns it.
+--    lnl-legacy comes back with no instance: the LEFT JOIN keeps it
+WITH dns AS (
+  SELECT d.name, d.content, d.comment
+  FROM cloudflare.zones.zones z
+  INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+  WHERE z.name = 'stackql.xyz'
+    AND d.type = 'A'
+),
+eni AS (
+  SELECT json_extract(association, '$.publicIp')  AS public_ip,
+         json_extract(attachment, '$.instanceId') AS instance_id
+  FROM aws.ec2.network_interfaces
+  WHERE region = 'ap-southeast-2'
+)
+SELECT dns.name AS hostname, dns.content AS ip, eni.instance_id, g.name AS repo, g.pushed_at AS last_push
+FROM dns
+LEFT JOIN eni ON dns.content = eni.public_ip
+INNER JOIN github.repos.repos g ON dns.comment = g.name
+WHERE g.org = 'stackql';
+
+-- 8. two providers in one result set: UNION ALL
+SELECT 'aws' AS provider, 'instance' AS kind, instance_id AS name, json_extract(instance_state, '$.name') AS detail
+FROM aws.ec2.instance_status
+WHERE region = 'ap-southeast-2'
+  AND IncludeAllInstances = true
+UNION ALL
+SELECT 'cloudflare' AS provider, 'dns record' AS kind, d.name AS name, d.content AS detail
+FROM cloudflare.zones.zones z
+INNER JOIN cloudflare.dns.zones_dns_records d ON d.zone_id = z.id
+WHERE z.name = 'stackql.xyz'
+  AND d.type = 'A';
+
+-- 9. group by and having: repositories and stars by language
+SELECT language, COUNT(*) AS repos, SUM(stargazers_count) AS stars
+FROM github.repos.repos
+WHERE org = 'stackql'
+GROUP BY language
+HAVING SUM(stargazers_count) > 0
+ORDER BY stars DESC
+LIMIT 6;
+
+-- 10. group by across regions: four regions in one statement
+SELECT region, instance_type, COUNT(*) AS instances
+FROM aws.ec2.instances
+WHERE region IN ('ap-southeast-2', 'us-west-2', 'us-east-1', 'eu-central-1')
+GROUP BY region, instance_type;
+
+-- 11. window functions: rank inside a partition, and a total alongside each row
+SELECT name, language, stargazers_count AS stars,
+       RANK() OVER (PARTITION BY language ORDER BY stargazers_count DESC) AS rank_in_language,
+       SUM(stargazers_count) OVER (PARTITION BY language) AS language_stars
+FROM github.repos.repos
+WHERE org = 'stackql'
+  AND stargazers_count > 5;
+
+-- 12. window functions over time: days between releases (LAG), newest first (ROW_NUMBER)
+SELECT tag_name, substr(published_at, 1, 10) AS published,
+       ROUND(julianday(published_at) - julianday(LAG(published_at) OVER (ORDER BY published_at))) AS days_since_previous,
+       ROW_NUMBER() OVER (ORDER BY published_at DESC) AS nth
+FROM github.repos.releases
+WHERE owner = 'stackql'
+  AND repo = 'stackql';
+
+-- 13. a CTE, an aggregate and a window together: releases per month with a running total
+WITH releases AS (
+  SELECT tag_name, published_at
+  FROM github.repos.releases
+  WHERE owner = 'stackql'
+    AND repo = 'stackql'
+)
+SELECT substr(published_at, 1, 7) AS month, COUNT(*) AS releases,
+       SUM(COUNT(*)) OVER (ORDER BY substr(published_at, 1, 7)) AS running_total
+FROM releases
+GROUP BY substr(published_at, 1, 7);
