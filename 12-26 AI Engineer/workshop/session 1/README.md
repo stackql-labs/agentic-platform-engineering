@@ -60,8 +60,16 @@ All files use `gpt-6-luna`, the lowest-cost GPT-6 model. To try another GPT-6 mo
 
 ## Step 1: the smallest agent
 
+Python:
+
 ```bash
-python 01_hello_agent.py     # or: npm run step1
+python 01_hello_agent.py
+```
+
+TypeScript:
+
+```bash
+npm run step1
 ```
 
 An agent is a name, instructions, a model and tools. `Runner.run_streamed` (Python) or `run(..., { stream: true })` (TypeScript) runs the agent loop and gives you its events as they happen. The script prints the text deltas, so the answer appears as the model writes it. Without streaming, `Runner.run` or `run` waits for the loop to finish and returns the answer in `final_output` (`finalOutput` in TypeScript).
@@ -70,18 +78,31 @@ This agent has no tools, and it is asked about the weather in Sydney right now. 
 
 ## Step 2: one function tool
 
+Python:
+
 ```bash
-python 02_function_tool.py   # or: npm run step2
+python 02_function_tool.py
+```
+
+TypeScript:
+
+```bash
+npm run step2
 ```
 
 `get_weather` calls the Open-Meteo forecast API for a latitude and longitude and returns its JSON. In Python, `@function_tool` builds the tool from the function: the name from the function name, the description from the docstring, and the input schema from the type hints and the `Args:` section. In TypeScript, `tool()` takes the same things explicitly, with a zod schema for the parameters.
 
 Apart from the trace, the only change from step 1 is the tool. The model reads its description, decides to call it, works out the coordinates for Sydney itself, and answers from what the API returns. The script also prints a `[tool call: ...]` line from the stream each time the model calls a tool, with the arguments it chose.
 
-Ask your own question:
+Ask your own question. Python:
 
 ```bash
 python 02_function_tool.py "Is it windy in Melbourne right now?"
+```
+
+TypeScript:
+
+```bash
 npm run step2 -- "Is it windy in Melbourne right now?"
 ```
 

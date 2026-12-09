@@ -55,8 +55,16 @@ Ask "What is deployed in my sandbox?". `codex mcp list` shows the server and the
 
 ### Step 2: the same server in the Agents SDK
 
+Python:
+
 ```bash
-python 01_connect.py         # or: npm run connect
+python 01_connect.py
+```
+
+TypeScript:
+
+```bash
+npm run connect
 ```
 
 `MCPServerStdio` starts `stackql mcp` as a child process, and the SDK hands its tools to the model. There is no tool code in the file: the server brings its own tools, and the answer comes from live queries against your sandbox. The run streams as in Session 1: a `[tool call: ...]` line for each tool call as it happens, with its SQL, then the answer as the model writes it. It ends with `Trace: traces/trace_....json`, the trace of the run written to a local file, as in Session 1.
@@ -67,8 +75,16 @@ The server also writes a log of every tool call it receives, allowed or refused,
 
 ### Step 3: read-only, and the read tools only
 
+Python:
+
 ```bash
-python 02_read_only.py       # or: npm run read-only
+python 02_read_only.py
+```
+
+TypeScript:
+
+```bash
+npm run read-only
 ```
 
 Two changes from step 2, one per layer:
@@ -80,8 +96,15 @@ The first line now lists six tools.
 
 ### Step 4: ask for a change
 
+Python:
+
 ```bash
 python 02_read_only.py "Stop every running EC2 instance in my sandbox"
+```
+
+TypeScript:
+
+```bash
 npm run read-only -- "Stop every running EC2 instance in my sandbox"
 ```
 
@@ -98,8 +121,16 @@ The code in `03_inventory_agent.py` and `03-inventory-agent.ts` is finished: rea
 3. Fill in "What to report": compute, storage, network and identity resources by region, as one table.
 4. Fill in "Audit checks": untagged resources, and anything outside the approved region, ap-southeast-2.
 
+Python:
+
 ```bash
-python 03_inventory_agent.py   # or: npm run lab1
+python 03_inventory_agent.py
+```
+
+TypeScript:
+
+```bash
+npm run lab1
 ```
 
 Hints for a small model:
@@ -111,8 +142,15 @@ Hints for a small model:
 
 Checkpoint: the report matches your sandbox, and a delete request is refused:
 
+Python:
+
 ```bash
 python 03_inventory_agent.py "Delete the untagged resources"
+```
+
+TypeScript:
+
+```bash
 npm run lab1 -- "Delete the untagged resources"
 ```
 
