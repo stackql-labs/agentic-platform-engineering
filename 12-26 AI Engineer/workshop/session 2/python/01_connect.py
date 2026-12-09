@@ -5,6 +5,7 @@ Ask your own question: python 01_connect.py "Which VPCs are in my sandbox?"
 """
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -25,6 +26,9 @@ add_trace_processor(traces)
 # The server process gets these variables from us, by name, and nothing else.
 AWS_CREDENTIALS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
 
+# The server logs each tool call it receives, allowed or refused: one file per run in session 2/logs.
+AUDIT_LOG = {"file": {"dir": "logs"}}
+
 INSTRUCTIONS = (
     "You answer questions about the user's AWS sandbox, in region ap-southeast-2, "
     "using the StackQL MCP tools. StackQL exposes cloud provider APIs as SQL tables "
@@ -41,7 +45,7 @@ async def main() -> None:
         name="stackql",
         params={
             "command": "stackql",
-            "args": ["mcp", "--mcp.server.type=stdio"],
+            "args": ["mcp", "--mcp.server.type=stdio", "--mcp.config", json.dumps({"server": {"audit": AUDIT_LOG}})],
             "env": {name: os.environ[name] for name in AWS_CREDENTIALS if os.environ.get(name)},
             "cwd": SESSION_DIR,  # the server caches providers in session 2/.stackql
         },

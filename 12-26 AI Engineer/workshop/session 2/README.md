@@ -35,12 +35,16 @@ Jeff drives. Watch, or run the same files against your own sandbox.
 
 `.codex/config.toml` registers the StackQL server for Codex: read-only mode, and `enabled_tools` limited to the six discovery and read tools. Codex loads a project's `.codex/config.toml` only once you trust the project, so accept the trust prompt when Codex asks.
 
-Codex does not read `.env`, so load the AWS keys into your shell, then start Codex from this folder:
+Codex does not read `.env`, so load the AWS keys into your shell, then start Codex from this folder.
+
+macOS:
 
 ```bash
 set -a; source .env; set +a
 codex
 ```
+
+PowerShell:
 
 ```powershell
 Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
@@ -59,6 +63,8 @@ python 01_connect.py         # or: npm run connect
 
 The first line lists the tools the agent can see: all 15, including `run_mutation_query` and `run_lifecycle_operation`. A write would still fail here: the server's default mode, `safe`, asks the client to approve every write, and this client cannot answer, so the server refuses. Steps 3 and 4 make the protection explicit instead of incidental.
 
+The server also writes a log of every tool call it receives, allowed or refused, to `logs/` in this folder, one file per run. The `audit` setting in `--mcp.config` puts it there.
+
 ### Step 3: read-only, and the read tools only
 
 ```bash
@@ -67,7 +73,7 @@ python 02_read_only.py       # or: npm run read-only
 
 Two changes from step 2, one per layer:
 
-- Server: `--mcp.config '{"server":{"mode":"read_only"}}'`. The server refuses every mutation and lifecycle operation, whatever the agent asks for.
+- Server: `"mode": "read_only"` in `--mcp.config`. The server refuses every mutation and lifecycle operation, whatever the agent asks for.
 - Client: a static tool filter with the six read tools (`create_static_tool_filter` in Python, `createMCPToolStaticFilter` in TypeScript). The agent never sees a write tool.
 
 The first line now lists six tools.

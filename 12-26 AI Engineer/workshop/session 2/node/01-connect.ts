@@ -18,6 +18,9 @@ const credentials = Object.fromEntries(
   AWS_CREDENTIALS.filter((name) => process.env[name]).map((name) => [name, process.env[name]!]),
 );
 
+// The server logs each tool call it receives, allowed or refused: one file per run in session 2/logs.
+const AUDIT_LOG = { file: { dir: 'logs' } };
+
 const INSTRUCTIONS =
   "You answer questions about the user's AWS sandbox, in region ap-southeast-2, " +
   'using the StackQL MCP tools. StackQL exposes cloud provider APIs as SQL tables ' +
@@ -31,7 +34,7 @@ const question = process.argv.slice(2).join(' ') || 'What is running in my sandb
 const stackql = new MCPServerStdio({
   name: 'stackql',
   command: 'stackql',
-  args: ['mcp', '--mcp.server.type=stdio'],
+  args: ['mcp', '--mcp.server.type=stdio', '--mcp.config', JSON.stringify({ server: { audit: AUDIT_LOG } })],
   env: credentials,
   cwd: sessionDir, // the server caches providers in session 2/.stackql
   clientSessionTimeoutSeconds: 120,

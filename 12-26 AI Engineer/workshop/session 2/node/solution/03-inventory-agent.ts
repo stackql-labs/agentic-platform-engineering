@@ -19,6 +19,9 @@ const credentials = Object.fromEntries(
   AWS_CREDENTIALS.filter((name) => process.env[name]).map((name) => [name, process.env[name]!]),
 );
 
+// The server logs each tool call it receives, allowed or refused: one file per run in session 2/logs.
+const AUDIT_LOG = { file: { dir: 'logs' } };
+
 // Discovery and read tools only. The write tools never reach the model.
 const READ_TOOLS = [
   'list_services',
@@ -35,7 +38,7 @@ const task = process.argv.slice(2).join(' ') || TASK;
 const stackql = new MCPServerStdio({
   name: 'stackql',
   command: 'stackql',
-  args: ['mcp', '--mcp.server.type=stdio', '--mcp.config', JSON.stringify({ server: { mode: 'read_only' } })],
+  args: ['mcp', '--mcp.server.type=stdio', '--mcp.config', JSON.stringify({ server: { mode: 'read_only', audit: AUDIT_LOG } })],
   env: credentials,
   cwd: sessionDir,
   clientSessionTimeoutSeconds: 120,

@@ -16,18 +16,36 @@ The tools call free public web APIs that need no key or account. Nothing here to
 
 Put your API key in a `.env` file in this folder. Both languages read it.
 
+macOS:
+
 ```bash
-cp .env.example .env    # then paste your key into .env
+cp .env.example .env
 ```
 
-The key must come from the OpenAI organization that holds your workshop credits. Never commit `.env` or show the key on screen.
+PowerShell:
 
-Python (3.10 or later):
+```powershell
+Copy-Item .env.example .env
+```
+
+Then paste your key into `.env`. The key must come from the OpenAI organization that holds your workshop credits. Never commit `.env` or show the key on screen.
+
+Python (3.10 or later), macOS:
 
 ```bash
 cd python
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Python (3.10 or later), PowerShell:
+
+```powershell
+cd python
 python -m venv .venv
-source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned -Force   # lets this window run the activate script
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 

@@ -4,7 +4,8 @@
 
 [mcp_servers.stackql]
 command = "stackql"
-args = ["mcp", "--mcp.server.type=stdio", "--mcp.config", '{"server":{"mode":"read_only"}}']
+# read-only, and the server's log of each tool call goes to logs/ in the folder codex starts in
+args = ["mcp", "--mcp.server.type=stdio", "--mcp.config", '{"server":{"mode":"read_only","audit":{"file":{"dir":"logs"}}}}']
 # the only variables passed through to the server: the sandbox's AWS keys
 env_vars = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
 startup_timeout_sec = 30

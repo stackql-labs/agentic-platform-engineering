@@ -28,6 +28,9 @@ add_trace_processor(traces)
 # The server process gets these variables from us, by name, and nothing else.
 AWS_CREDENTIALS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]
 
+# The server logs each tool call it receives, allowed or refused: one file per run in session 2/logs.
+AUDIT_LOG = {"file": {"dir": "logs"}}
+
 # Discovery and read tools only. The write tools never reach the model.
 READ_TOOLS = [
     "list_services",
@@ -51,7 +54,7 @@ async def main() -> None:
                 "mcp",
                 "--mcp.server.type=stdio",
                 "--mcp.config",
-                json.dumps({"server": {"mode": "read_only"}}),
+                json.dumps({"server": {"mode": "read_only", "audit": AUDIT_LOG}}),
             ],
             "env": {name: os.environ[name] for name in AWS_CREDENTIALS if os.environ.get(name)},
             "cwd": SESSION_DIR,
