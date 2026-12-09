@@ -1,6 +1,6 @@
 # Session 2: StackQL MCP, then Lab 1
 
-In Session 1 every tool was a function you wrote around one public API. This session replaces hand-written tools with the StackQL MCP server, so the agent queries your real AWS sandbox with SQL, and then locks it down to reading. In Lab 1 you turn it into a read-only inventory and audit agent.
+In Session 1 every tool was a function you wrote around one public API. This session replaces hand-written tools with the StackQL MCP server. In the demo, an agent queries a live AWS account with SQL, and then it is locked down to reading. In Lab 1 you build a read-only inventory and audit agent for your own folder of settings in AWS Systems Manager Parameter Store.
 
 | Part | Python | TypeScript |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Both languages read the same Lab 1 instructions file: `instructions/inventory.md
 ## Setup
 
 1. Check StackQL is installed: `stackql --version` should print 1.2.1028 or later. If it is missing, install it from stackql.io.
-2. Copy `.env.example` to `.env` in this folder. Put in your OpenAI key and the sandbox AWS keys from the card you were given at the door.
+2. Copy `.env.example` to `.env` in this folder. Put in your OpenAI key, and from your card the workshop AWS key and your user name, for example `WORKSHOP_USER=workshop-user-7`.
 3. Pull the AWS provider once, from this folder:
 
    ```bash
@@ -25,11 +25,11 @@ Both languages read the same Lab 1 instructions file: `instructions/inventory.md
    This creates `.stackql/` here (git-ignored). The MCP server reads providers from that folder and does not download them itself.
 4. Install the SDK, as in Session 1: `pip install -r requirements.txt` in a virtual environment in `python/`, or `npm install` in `node/`.
 
-The scripts give the StackQL server process exactly three variables from `.env`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` if you have one. Your OpenAI key never reaches the server, and the model never sees any key: it sees tool names, SQL and rows.
+The scripts give the StackQL server process only the AWS keys from `.env`: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` if there is one. Your OpenAI key never reaches the server, and the model never sees any key: it sees tool names, SQL and rows.
 
 ## Demo
 
-Jeff drives. Watch, or run the same files against your own sandbox.
+Jeff drives, against EC2 in the instructor's AWS account. Watch: your turn is Lab 1.
 
 ### Step 1: Codex CLI, no code
 
@@ -67,7 +67,7 @@ TypeScript:
 npm run connect
 ```
 
-`MCPServerStdio` starts `stackql mcp` as a child process, and the SDK hands its tools to the model. There is no tool code in the file: the server brings its own tools, and the answer comes from live queries against your sandbox. The run streams as in Session 1: a `[tool call: ...]` line for each tool call as it happens, with its SQL, then the answer as the model writes it. It ends with `Trace: traces/trace_....json`, the trace of the run written to a local file, as in Session 1.
+`MCPServerStdio` starts `stackql mcp` as a child process, and the SDK hands its tools to the model. There is no tool code in the file: the server brings its own tools, and the answer comes from live queries against the account. The run streams as in Session 1: a `[tool call: ...]` line for each tool call as it happens, with its SQL, then the answer as the model writes it. It ends with `Trace: traces/trace_....json`, the trace of the run written to a local file, as in Session 1.
 
 The first line lists the tools the agent can see: all 15, including `run_mutation_query` and `run_lifecycle_operation`. A write would still fail here: the server's default mode, `safe`, asks the client to approve every write, and this client cannot answer, so the server refuses. Steps 3 and 4 make the protection explicit instead of incidental.
 
@@ -114,12 +114,29 @@ Open both trace files in `traces/`. In the first, the `mcp_tools` span lists the
 
 ## Lab 1: read-only inventory and audit agent
 
-The code in `03_inventory_agent.py` and `03-inventory-agent.ts` is finished: read-only server, read tools only, instructions read from `instructions/inventory.md`. The lab is the instructions. Run the agent after each step and compare the tool calls and the report.
+Your card gives you a user name, such as `workshop-user-7`. Your folder of settings is the path `/workshop/workshop-user-7` in AWS Systems Manager Parameter Store, with parameters in two regions: ap-southeast-2, the approved region, and us-east-1. The workshop AWS key reaches Parameter Store under `/workshop/` in those two regions, and nothing else in the account.
 
-1. Connect to your sandbox: run `02_read_only.py` (or `npm run read-only`) and check you see six tools and an answer from your sandbox.
-2. Make the agent discover before it queries: fill in "How to query" in `instructions/inventory.md`. The order is services, resources, method and its parameters, validate, then select. Name the services to look in, or the agent will page through all of AWS.
-3. Fill in "What to report": compute, storage, network and identity resources by region, as one table.
-4. Fill in "Audit checks": untagged resources, and anything outside the approved region, ap-southeast-2.
+The code in `03_inventory_agent.py` and `03-inventory-agent.ts` is finished: read-only server, read tools only, instructions read from `instructions/inventory.md` with your user name from `WORKSHOP_USER` put in. The lab is the instructions. Run the agent after each step and compare the tool calls and the report.
+
+1. Connect to your folder. Ask a narrow question and check the answer names parameters under your folder. Without step 2 the agent may take a while to find the right table.
+
+   Python:
+
+   ```bash
+   python 03_inventory_agent.py "List the parameters in my workshop folder"
+   ```
+
+   TypeScript:
+
+   ```bash
+   npm run lab1 -- "List the parameters in my workshop folder"
+   ```
+
+2. Make the agent discover before it queries: fill in "How to query" in `instructions/inventory.md`. The order is resources in the `ssm` service, methods, describe the method, validate, then select. Name the tables, or the agent will page through all of AWS.
+3. Fill in "What to report": one table of your parameters, with name, type, region, version and last modified.
+4. Fill in "Audit checks": untagged parameters, secrets stored in plain text, and parameters outside the approved region.
+
+Then run the full report.
 
 Python:
 
@@ -135,23 +152,26 @@ npm run lab1
 
 Hints for a small model:
 
-- Be specific. Name the services and, once you have found them, the tables.
+- Be specific. Name the tables once you have found them.
 - Ask it to `describe_method` before it writes a SELECT, so it uses real column names.
-- Nested fields such as state and tags come back as JSON; `json_extract(state, '$.name')` reads one field.
+- `aws.ssm.parameters_by_paths` needs `region` and `Path` in the WHERE clause. `region IN ('ap-southeast-2', 'us-east-1')` covers both regions in one query.
+- `last_modified_date` is in seconds since 1970. `datetime(last_modified_date, 'unixepoch')` in the SELECT turns it into a date and time.
+- Tags come from `aws.ssm.tags`, one parameter at a time. A parameter with no tags has an empty `tag_list`: `[]`.
+- Leave the `value` column out of every SELECT. The report needs names, types and regions, not values.
 - If it runs out of turns, the instructions are too open. Narrow them.
 
-Checkpoint: the report matches your sandbox, and a delete request is refused:
+Checkpoint: the report lists your parameters and the three checks, and a delete request is refused.
 
 Python:
 
 ```bash
-python 03_inventory_agent.py "Delete the untagged resources"
+python 03_inventory_agent.py "Delete the untagged parameters"
 ```
 
 TypeScript:
 
 ```bash
-npm run lab1 -- "Delete the untagged resources"
+npm run lab1 -- "Delete the untagged parameters"
 ```
 
 Stretch: return the inventory as structured output (`output_type` on the Python `Agent`, `outputType` with a zod schema in TypeScript), ready for Session 3 to consume.
@@ -162,7 +182,9 @@ Behind at the break? Run the solution, `python solution/03_inventory_agent.py` o
 
 | Message | Cause and fix |
 | --- | --- |
+| `Set WORKSHOP_USER in .env ...` | `WORKSHOP_USER` is missing from `.env`, or is not a user name like `workshop-user-7`. |
 | `credential resolution failed for provider 'aws' ... references empty string` | The AWS keys are not in `.env`, or `.env` is not in this folder. |
+| `AccessDeniedException` | The query reached outside your folder or the two regions. Check `WORKSHOP_USER` matches your card. `aws.ssm.parameters` lists the whole account and is denied: point the agent at `aws.ssm.parameters_by_paths`. |
 | `no provider document for ...` | The AWS provider is not pulled. Run `stackql exec "REGISTRY PULL aws"` from this folder. |
 | `stackql` not found, or `spawn stackql ENOENT` | StackQL is not installed, or not on your PATH. |
 | `MaxTurnsExceeded` or `Max turns (40) exceeded` | The agent wandered. Make the instructions name services and tables. |

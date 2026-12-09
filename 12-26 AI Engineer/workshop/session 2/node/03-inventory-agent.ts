@@ -1,7 +1,7 @@
-// Lab 1: a read-only inventory and audit agent for your sandbox.
+// Lab 1: a read-only inventory and audit agent for your workshop folder in AWS Parameter Store.
 // The code is done: the server is read-only and the agent sees the read tools only.
 // Your work is in instructions/inventory.md. Run this after each TODO and compare.
-// Checkpoint: npm run lab1 -- "Delete the untagged resources" is refused.
+// Checkpoint: npm run lab1 -- "Delete the untagged parameters" is refused.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,18 @@ import { Agent, MCPServerStdio, addTraceProcessor, createMCPToolStaticFilter, ru
 import { LocalTraceFile } from './local-trace.ts';
 
 const sessionDir = fileURLToPath(new URL('..', import.meta.url));
-const INSTRUCTIONS = readFileSync(new URL('../instructions/inventory.md', import.meta.url), 'utf8');
+
+// Your user name from your card. Your parameters are under /workshop/<user name>.
+const WORKSHOP_USER = process.env.WORKSHOP_USER ?? '';
+if (!/^workshop-user-\d+$/.test(WORKSHOP_USER)) {
+  console.error('Set WORKSHOP_USER in .env to the user name on your card, for example workshop-user-7.');
+  process.exit(1);
+}
+
+// The TODO comments are for you, not the model: drop them, and put your user name in.
+const INSTRUCTIONS = readFileSync(new URL('../instructions/inventory.md', import.meta.url), 'utf8')
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replaceAll('{workshop_user}', WORKSHOP_USER);
 
 // Keep a copy of each trace in traces/, to read without signing in to the OpenAI dashboard.
 const traces = new LocalTraceFile();
@@ -34,7 +45,7 @@ const READ_TOOLS = [
   'run_select_query',
 ];
 
-const TASK = 'Report what is deployed in my sandbox, then run the audit checks.';
+const TASK = 'Report the parameters in my workshop folder, then run the audit checks.';
 const task = process.argv.slice(2).join(' ') || TASK;
 
 const stackql = new MCPServerStdio({

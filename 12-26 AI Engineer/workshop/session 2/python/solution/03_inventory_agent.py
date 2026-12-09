@@ -6,6 +6,7 @@ Run it from the python folder: python solution/03_inventory_agent.py
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -18,7 +19,16 @@ from local_trace import LocalTraceFile  # noqa: E402
 
 SESSION_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(SESSION_DIR / ".env")
-INSTRUCTIONS = (SESSION_DIR / "instructions" / "inventory.solution.md").read_text(encoding="utf-8")
+
+# Your user name from your card. Your parameters are under /workshop/<user name>.
+WORKSHOP_USER = os.environ.get("WORKSHOP_USER", "")
+if not re.fullmatch(r"workshop-user-\d+", WORKSHOP_USER):
+    sys.exit("Set WORKSHOP_USER in .env to the user name on your card, for example workshop-user-7.")
+
+# The TODO comments are for you, not the model: drop them, and put your user name in.
+INSTRUCTIONS = re.sub(
+    r"<!--.*?-->", "", (SESSION_DIR / "instructions" / "inventory.solution.md").read_text(encoding="utf-8"), flags=re.S
+).replace("{workshop_user}", WORKSHOP_USER)
 
 # Keep a copy of each trace in traces/, to read without signing in to the OpenAI dashboard.
 traces = LocalTraceFile()
@@ -40,7 +50,7 @@ READ_TOOLS = [
     "run_select_query",
 ]
 
-TASK = "Report what is deployed in my sandbox, then run the audit checks."
+TASK = "Report the parameters in my workshop folder, then run the audit checks."
 
 
 async def main() -> None:
